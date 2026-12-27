@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إيجار مبسّط — العلالي للبرمجة</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #111827;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .app { max-width: 980px; margin: 0 auto; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .top {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      padding: 14px 18px; background: linear-gradient(180deg, #334155, #1e293b); border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand small { color: var(--muted); font-size: 12px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+    .badge.demo { background: rgba(245, 158, 11, .16); color: #fcd34d; border-color: rgba(245, 158, 11, .4); }
+    .badge.pro { background: rgba(34, 197, 94, .16); color: #86efac; border-color: rgba(34, 197, 94, .4); }
+    .body { padding: 16px; display: grid; gap: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 14px;
+    }
+    input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      padding: 9px 13px; border-radius: 9px; border: 1px solid #64748b; cursor: pointer; font-weight: 700; font-size: 13px;
+      background: linear-gradient(180deg, #e2e8f0, #94a3b8); color: #0f172a;
+    }
+    button.primary { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #fff; border-color: #0284c7; }
+    button.warn { background: linear-gradient(180deg, #fbbf24, #d97706); color: #0f172a; border-color: #d97706; }
+    button.danger { background: linear-gradient(180deg, #f87171, #dc2626); color: #fff; border-color: #dc2626; }
+    button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--card); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { background: #0b1220; color: var(--muted); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; direction: ltr; text-align: left; }
+    .note { font-size: 12px; color: var(--muted); }
+    .footer-credit { text-align: center; font-size: 12px; color: var(--muted); padding: 10px; border-top: 1px solid var(--border); }
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .no-print { display: none !important; }
+      .app { border: none; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div class="brand">
+        <h1 id="officeTitle">مكتب إيجار — إيجار مبسّط</h1>
+        <small id="officeHeader">كليشة المكتب • العلالي للبرمجة</small>
+      </div>
+      <div class="badges">
+        <span id="modeBadge" class="badge demo">النسخة التجريبية (محدودة)</span>
+        <button class="no-print warn" onclick="openModal('activateModal')">تفعيل النسخة الأصلية</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="grid">
+        <div>
+          <label>اسم المستأجر</label>
+          <input id="tenantName" placeholder="مثال: أحمد العتيبي" />
+        </div>
+        <div>
+          <label>رقم الهوية / الإقامة</label>
+          <input id="nationalId" class="mono" placeholder="10xxxxxxxx" maxlength="12" />
+        </div>
+        <div>
+          <label>العقار / الوحدة</label>
+          <input id="unitName" placeholder="شقة 4 - حي العليا" />
+        </div>
+        <div>
+          <label>الإيجار الشهري (ريال)</label>
+          <input id="rentAmount" type="number" placeholder="2500" />
+        </div>
+      </div>
+
+      <div class="actions no-print">
+        <button class="primary" onclick="addRecord()">حفظ العقد</button>
+        <button id="btnHeaderSettings" onclick="openModal('headerModal')">تعديل العنوان والكليشة</button>
+        <button id="btnEjarLink" onclick="openEjarPlatform()">موقع العقد الموحد</button>
+      </div>
+
+      <div class="note" id="demoLimitNote"></div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>المستأجر</th>
+              <th>رقم الهوية</th>
+              <th>العقار</th>
+              <th>الإيجار</th>
+              <th class="no-print">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer-credit">تصميم محمد العلالي • العلالي للبرمجة</div>
+  </div>
+
+  <div id="contractModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="margin:0;">عرض وطباعة العقد</h3>
+      <div id="contractContent" style="background:#fff; color:#0f172a; padding:14px; border-radius:8px; line-height:1.7;"></div>
+      <div class="actions no-print">
+        <button class="primary" onclick="window.print()">طباعة</button>
+        <button onclick="closeModal('contractModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="headerModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="margin:0;">تعديل العنوان والكليشة</h3>
+      <label>اسم المكتب / العنوان</label>
+      <input id="inpTitle" />
+      <label>الكليشة / العنوان التفصيلي</label>
+      <textarea id="inpHeader" rows="2"></textarea>
+      <div class="actions">
+        <button class="primary" onclick="saveHeader()">حفظ التعديل</button>
+        <button onclick="closeModal('headerModal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="activateModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="margin:0;">تفعيل النسخة الأصلية</h3>
+      <label>رمز طلب الجهاز (أرسله لمحمد العلالي لاعتماد التفعيل)</label>
+      <div style="display:flex; gap:8px;">
+        <input id="deviceRequestCode" class="mono" readonly />
+        <button onclick="copyDeviceCode()">نسخ</button>
+      </div>
+      <label>أدخل رمز التفعيل الخاص بجهازك</label>
+      <input id="activationKeyInput" class="mono" placeholder="ALALI-XXXX-XXXX-XXXX" />
+      <div id="verifyStatus" class="note"></div>
+      <div class="actions">
+        <button id="btnVerify" class="primary" onclick="verifyActivation()">تفعيل الآن</button>
+        <button onclick="closeModal('activateModal')">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deleteModal" class="modal-backdrop">
+    <div class="modal">
+      <h3 style="margin:0; color:#fca5a5;">تنبيه قبل الحذف</h3>
+      <p id="deleteText" style="margin:0;"></p>
+      <div class="actions">
+        <button class="danger" id="confirmDeleteBtn">تأكيد الحذف النهائي</button>
+        <button onclick="closeModal('deleteModal')">تراجع</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VERIFY_ENDPOINT = "https://script.google.com/macros/s/AKfycbzh-nu3sU1HTu3D2HgW5sbVKoDqD6z9p6uowtmUmHhm6Zd5B3x3aw3D15wW42pG3e9zow/exec";
+
+    const DEMO_MAX_RECORDS = 2;
+    const STORAGE_KEY = "alali_ejar_client_state";
+    const LICENSE_KEY = "alali_ejar_client_license";
+    const DEVICE_KEY  = "alali_ejar_client_device";
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+      title: "مكتب إيجار — إيجار مبسّط",
+      header: "كليشة المكتب • العلالي للبرمجة",
+      records: [
+        { id: 1, tenant: "سالم الدوسري", nationalId: "1044556677", unit: "فيلا 2 - شرق الرياض", rent: 4500 }
+      ]
+    };
+
+    let pendingDeleteId = null;
+
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) {
+        id = "DEV-" + Math.random().toString(36).substring(2, 8).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    }
+
+    function copyDeviceCode() {
+      const code = getDeviceId();
+      navigator.clipboard?.writeText(code).catch(() => {});
+      document.getElementById("verifyStatus").textContent = "تم نسخ رمز الجهاز: " + code;
+    }
+
+    function isProActive() {
+      const saved = JSON.parse(localStorage.getItem(LICENSE_KEY) || "null");
+      return Boolean(saved && saved.deviceId === getDeviceId() && saved.verified === true);
+    }
+
+    function getFeatures() {
+      const pro = isProActive();
+      return {
+        isPro: pro,
+        canPrintContract: pro,
+        canEditHeader: pro,
+        canDeleteRecord: pro,
+        canOpenEjarLink: pro,
+        maxRecords: pro ? Infinity : DEMO_MAX_RECORDS
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function render() {
+      const f = getFeatures();
+      document.getElementById("officeTitle").textContent = state.title;
+      document.getElementById("officeHeader").textContent = state.header;
+      document.getElementById("deviceRequestCode").value = getDeviceId();
+
+      const badge = document.getElementById("modeBadge");
+      badge.textContent = f.isPro ? "النسخة الأصلية المفعّلة" : "النسخة التجريبية (محدودة)";
+      badge.className = "badge " + (f.isPro ? "pro" : "demo");
+
+      document.getElementById("btnHeaderSettings").disabled = !f.canEditHeader;
+      document.getElementById("btnEjarLink").disabled = !f.canOpenEjarLink;
+      document.getElementById("demoLimitNote").textContent = f.isPro
+        ? "جميع الخدمات مفعّلة على هذا الجهاز."
+        : `النسخة التجريبية تسمح بحد أقصى (${DEMO_MAX_RECORDS}) عقود، وتُغلق فيها: طباعة العقد، تعديل الكليشة، الحذف، ورابط العقد الموحد.`;
+
+      const tbody = document.getElementById("recordsBody");
+      tbody.innerHTML = "";
+      state.records.forEach(r => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${escapeHtml(r.tenant)}</td>
+          <td class="mono">${escapeHtml(r.nationalId)}</td>
+          <td>${escapeHtml(r.unit)}</td>
+          <td>${Number(r.rent).toLocaleString("ar-SA")}</td>
+          <td class="no-print">
+            <button onclick="viewContract(${r.id})" ${!f.canPrintContract ? "disabled title='متاح في النسخة الأصلية'" : ""}>عقد / طباعة</button>
+            <button class="danger" onclick="askDelete(${r.id})" ${!f.canDeleteRecord ? "disabled title='متاح في النسخة الأصلية'" : ""}>حذف</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function addRecord() {
+      const f = getFeatures();
+      if (!f.isPro && state.records.length >= f.maxRecords) {
+        alert("وصلت للحد الأقصى في النسخة التجريبية. فعّل النسخة الأصلية لإضافة عقود أكثر.");
+        return;
+      }
+      const tenant = document.getElementById("tenantName").value.trim();
+      const nationalId = document.getElementById("nationalId").value.trim();
+      const unit = document.getElementById("unitName").value.trim();
+      const rent = document.getElementById("rentAmount").value.trim();
+      if (!tenant || !nationalId || !unit || !rent) {
+        alert("أكمل جميع الحقول بما فيها رقم الهوية.");
+        return;
+      }
+      state.records.push({ id: Date.now(), tenant, nationalId, unit, rent: Number(rent) });
+      saveState();
+      render();
+      ["tenantName", "nationalId", "unitName", "rentAmount"].forEach(id => document.getElementById(id).value = "");
+    }
+
+    function viewContract(id) {
+      if (!getFeatures().canPrintContract) return;
+      const r = state.records.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById("contractContent").innerHTML = `
+        <strong>${escapeHtml(state.title)}</strong><br/>
+        <small>${escapeHtml(state.header)}</small><hr/>
+        <p>تم تحرير هذا العقد للمستأجر: <strong>${escapeHtml(r.tenant)}</strong> (هوية: <span class="mono">${escapeHtml(r.nationalId)}</span>) عن العقار: <strong>${escapeHtml(r.unit)}</strong> بقيمة إيجار شهرية <strong>${Number(r.rent).toLocaleString("ar-SA")} ريال</strong>.</p>
+      `;
+      openModal("contractModal");
+    }
+
+    function askDelete(id) {
+      if (!getFeatures().canDeleteRecord) return;
+      const r = state.records.find(x => x.id === id);
+      if (!r) return;
+      pendingDeleteId = id;
+      document.getElementById("deleteText").textContent = `هل أنت متأكد من حذف عقد (${r.tenant}) نهائياً من السجل؟`;
+      document.getElementById("confirmDeleteBtn").onclick = () => {
+        state.records = state.records.filter(x => x.id !== pendingDeleteId);
+        saveState();
+        closeModal("deleteModal");
+        render();
+      };
+      openModal("deleteModal");
+    }
+
+    function saveHeader() {
+      if (!getFeatures().canEditHeader) return;
+      state.title = document.getElementById("inpTitle").value.trim() || state.title;
+      state.header = document.getElementById("inpHeader").value.trim() || state.header;
+      saveState();
+      closeModal("headerModal");
+      render();
+    }
+
+    function openEjarPlatform() {
+      if (!getFeatures().canOpenEjarLink) return;
+      window.open("https://ejar.sa", "_blank", "noopener,noreferrer");
+    }
+
+    async function verifyActivation() {
+      const inputKey = document.getElementById("activationKeyInput").value.trim().toUpperCase();
+      const devId = getDeviceId().trim().toUpperCase();
+      const statusEl = document.getElementById("verifyStatus");
+      const btn = document.getElementById("btnVerify");
+
+      if (!inputKey) {
+        statusEl.textContent = "أدخل رمز التفعيل الذي استلمته من المالك.";
+        return;
+      }
+      if (!VERIFY_ENDPOINT.startsWith("https://") || VERIFY_ENDPOINT.includes("YOUR-")) {
+        statusEl.textContent = "التفعيل متوقف حالياً: لم يتم ربط رابط التحقق الخارجي (VERIFY_ENDPOINT) بعد.";
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "جاري التحقق من الرمز...";
+
+      try {
+        const sep = VERIFY_ENDPOINT.includes("?") ? "&" : "?";
+        const url = `${VERIFY_ENDPOINT}${sep}deviceId=${encodeURIComponent(devId)}&licenseKey=${encodeURIComponent(inputKey)}`;
+        const res = await fetch(url, { method: "GET" });
+        const data = await res.json();
+        if (data && data.valid === true) {
+          localStorage.setItem(LICENSE_KEY, JSON.stringify({
+            deviceId: devId,
+            verified: true,
+            activatedAt: new Date().toISOString()
+          }));
+          closeModal("activateModal");
+          render();
+          alert("تم تفعيل النسخة الأصلية على هذا الجهاز بنجاح.");
+        } else {
+          statusEl.textContent = "رمز التفعيل غير صحيح أو غير مخصص لهذا الجهاز.";
+        }
+      } catch (e) {
+        statusEl.textContent = "تعذر الاتصال بخادم التحقق. جرّب فتح الصفحة من GitHub Pages أو راجع الرابط.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openModal(id) {
+      if (id === "headerModal") {
+        document.getElementById("inpTitle").value = state.title;
+        document.getElementById("inpHeader").value = state.header;
+      }
+      if (id === "activateModal") {
+        document.getElementById("deviceRequestCode").value = getDeviceId();
+        document.getElementById("verifyStatus").textContent = "";
+      }
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    render();
+  </script>
+</body>
+</html>
