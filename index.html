@@ -19,7 +19,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
-    .app { max-width: 980px; margin: 0 auto; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .app { max-width: 1040px; margin: 0 auto; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
     .top {
       display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
       padding: 14px 18px; background: linear-gradient(180deg, #334155, #1e293b); border-bottom: 1px solid var(--border);
@@ -32,6 +32,7 @@
     .badge.pro { background: rgba(34, 197, 94, .16); color: #86efac; border-color: rgba(34, 197, 94, .4); }
     .body { padding: 16px; display: grid; gap: 14px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .toolbar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
     input, select, textarea {
       width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
@@ -54,9 +55,10 @@
       position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+    .modal { width: 100%; max-width: 580px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
     .mono { font-family: ui-monospace, Consolas, monospace; direction: ltr; text-align: left; }
     .note { font-size: 12px; color: var(--muted); }
+    .env-note { font-size: 12px; color: #7dd3fc; }
     .footer-credit { text-align: center; font-size: 12px; color: var(--muted); padding: 10px; border-top: 1px solid var(--border); }
     @media print {
       body { background: #fff; color: #000; padding: 0; }
@@ -102,9 +104,19 @@
         <button class="primary" onclick="addRecord()">حفظ العقد</button>
         <button id="btnHeaderSettings" onclick="openModal('headerModal')">تعديل العنوان والكليشة</button>
         <button id="btnEjarLink" onclick="openEjarPlatform()">موقع العقد الموحد</button>
+        <button id="btnPrintReport" onclick="printReport()">طباعة كشف العقود</button>
+        <button id="btnExportJson" onclick="exportBackup()">تصدير نسخة JSON</button>
+        <button id="btnImportJson" onclick="document.getElementById('importFileInput').click()">استيراد نسخة JSON</button>
+        <input id="importFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="importBackup(event)" />
+      </div>
+
+      <div class="toolbar no-print">
+        <input id="searchInput" placeholder="بحث سريع باسم المستأجر أو الهوية أو العقار..." oninput="render()" />
+        <div class="note" id="recordsCount"></div>
       </div>
 
       <div class="note" id="demoLimitNote"></div>
+      <div class="env-note" id="envNote"></div>
 
       <div style="overflow-x:auto;">
         <table>
@@ -183,11 +195,13 @@
     const VERIFY_ENDPOINT = "https://script.google.com/macros/s/AKfycbxK8jOA6aGIgrOY-mhK_z1bCjH37lRgp_MHg1GYnnAB6EfIYrb5MJJa0_1zLaPgH_sKWg/exec";
 
     const DEMO_MAX_RECORDS = 2;
-    const STORAGE_KEY = "alali_ejar_client_state";
-    const LICENSE_KEY = "alali_ejar_client_license";
-    const DEVICE_KEY  = "alali_ejar_client_device";
+    const STORAGE_KEY = "alali_ejar_unified_state_v1";
+    const LICENSE_KEY = "alali_ejar_unified_license_v1";
+    const DEVICE_KEY  = "alali_ejar_unified_device_v1";
+    const LEGACY_LICENSE_KEY = "alali_ejar_client_license";
+    const LEGACY_DEVICE_KEY  = "alali_ejar_client_device";
 
-    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("alali_ejar_client_state") || "null") || {
       title: "مكتب إيجار — إيجار مبسّط",
       header: "كليشة المكتب • العلالي للبرمجة",
       records: [
@@ -198,11 +212,12 @@
     let pendingDeleteId = null;
 
     function getDeviceId() {
-      let id = localStorage.getItem(DEVICE_KEY);
+      let id = localStorage.getItem(DEVICE_KEY) || localStorage.getItem(LEGACY_DEVICE_KEY);
       if (!id) {
         id = "DEV-" + Math.random().toString(36).substring(2, 8).toUpperCase() + "-" + Date.now().toString(36).slice(-4).toUpperCase();
-        localStorage.setItem(DEVICE_KEY, id);
       }
+      localStorage.setItem(DEVICE_KEY, id);
+      localStorage.setItem(LEGACY_DEVICE_KEY, id);
       return id;
     }
 
@@ -213,7 +228,8 @@
     }
 
     function isProActive() {
-      const saved = JSON.parse(localStorage.getItem(LICENSE_KEY) || "null");
+      const raw = localStorage.getItem(LICENSE_KEY) || localStorage.getItem(LEGACY_LICENSE_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
       return Boolean(saved && saved.deviceId === getDeviceId() && saved.verified === true);
     }
 
@@ -225,16 +241,19 @@
         canEditHeader: pro,
         canDeleteRecord: pro,
         canOpenEjarLink: pro,
+        canBackup: pro,
         maxRecords: pro ? Infinity : DEMO_MAX_RECORDS
       };
     }
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem("alali_ejar_client_state", JSON.stringify(state));
     }
 
     function render() {
       const f = getFeatures();
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
       document.getElementById("officeTitle").textContent = state.title;
       document.getElementById("officeHeader").textContent = state.header;
       document.getElementById("deviceRequestCode").value = getDeviceId();
@@ -245,13 +264,30 @@
 
       document.getElementById("btnHeaderSettings").disabled = !f.canEditHeader;
       document.getElementById("btnEjarLink").disabled = !f.canOpenEjarLink;
+      document.getElementById("btnPrintReport").disabled = !f.canPrintContract;
+      document.getElementById("btnExportJson").disabled = !f.canBackup;
+      document.getElementById("btnImportJson").disabled = !f.canBackup;
+
       document.getElementById("demoLimitNote").textContent = f.isPro
         ? "جميع الخدمات مفعّلة على هذا الجهاز."
-        : `النسخة التجريبية تسمح بحد أقصى (${DEMO_MAX_RECORDS}) عقود، وتُغلق فيها: طباعة العقد، تعديل الكليشة، الحذف، ورابط العقد الموحد.`;
+        : `النسخة التجريبية تسمح بحد أقصى (${DEMO_MAX_RECORDS}) عقود، وتُغلق فيها: طباعة العقد، تعديل الكليشة، الحذف، الكشف، النسخ الاحتياطي، ورابط العقد الموحد.`;
+
+      const isLocal = location.protocol === "file:";
+      document.getElementById("envNote").textContent = isLocal
+        ? "تنبيه: أنت تفتح ملفاً محلياً (file://). تأكد من إضافة رمز جهازك الحالي في جدول التراخيص أو استخدام النسخة المنشورة على GitHub Pages."
+        : "الوضع الحالي: منشور على الويب (HTTPS) — التفعيل مرتبط مباشرة بجدول التراخيص.";
+
+      const filtered = state.records.filter(r =>
+        !q ||
+        String(r.tenant).toLowerCase().includes(q) ||
+        String(r.nationalId).toLowerCase().includes(q) ||
+        String(r.unit).toLowerCase().includes(q)
+      );
+      document.getElementById("recordsCount").textContent = `العقود المعروضة: ${filtered.length} من ${state.records.length}`;
 
       const tbody = document.getElementById("recordsBody");
       tbody.innerHTML = "";
-      state.records.forEach(r => {
+      filtered.forEach(r => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td>${escapeHtml(r.tenant)}</td>
@@ -297,6 +333,73 @@
         <p>تم تحرير هذا العقد للمستأجر: <strong>${escapeHtml(r.tenant)}</strong> (هوية: <span class="mono">${escapeHtml(r.nationalId)}</span>) عن العقار: <strong>${escapeHtml(r.unit)}</strong> بقيمة إيجار شهرية <strong>${Number(r.rent).toLocaleString("ar-SA")} ريال</strong>.</p>
       `;
       openModal("contractModal");
+    }
+
+    function printReport() {
+      if (!getFeatures().canPrintContract) return;
+      const rows = state.records.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(r.tenant)}</td>
+          <td class="mono">${escapeHtml(r.nationalId)}</td>
+          <td>${escapeHtml(r.unit)}</td>
+          <td>${Number(r.rent).toLocaleString("ar-SA")} ريال</td>
+        </tr>
+      `).join("");
+      const total = state.records.reduce((s, r) => s + Number(r.rent || 0), 0);
+      document.getElementById("contractContent").innerHTML = `
+        <strong>${escapeHtml(state.title)} — كشف العقود</strong><br/>
+        <small>${escapeHtml(state.header)}</small><hr/>
+        <table style="width:100%; border-collapse:collapse; color:#0f172a;" border="1" cellpadding="6">
+          <thead><tr><th>#</th><th>المستأجر</th><th>الهوية</th><th>العقار</th><th>الإيجار</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p><strong>إجمالي الإيجارات الشهرية:</strong> ${total.toLocaleString("ar-SA")} ريال</p>
+      `;
+      openModal("contractModal");
+    }
+
+    function exportBackup() {
+      if (!getFeatures().canBackup) return;
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        deviceId: getDeviceId(),
+        license: JSON.parse(localStorage.getItem(LICENSE_KEY) || localStorage.getItem(LEGACY_LICENSE_KEY) || "null"),
+        state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ejar-mobassat-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      if (!getFeatures().canBackup) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          if (parsed.state && Array.isArray(parsed.state.records)) {
+            state = parsed.state;
+            saveState();
+          }
+          if (parsed.license && parsed.license.deviceId === getDeviceId() && parsed.license.verified === true) {
+            localStorage.setItem(LICENSE_KEY, JSON.stringify(parsed.license));
+            localStorage.setItem(LEGACY_LICENSE_KEY, JSON.stringify(parsed.license));
+          }
+          render();
+          alert("تم استيراد النسخة الاحتياطية بنجاح.");
+        } catch {
+          alert("تعذر قراءة ملف النسخة الاحتياطية.");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
     }
 
     function askDelete(id) {
@@ -352,11 +455,13 @@
         const res = await fetch(url, { method: "GET" });
         const data = await res.json();
         if (data && data.valid === true) {
-          localStorage.setItem(LICENSE_KEY, JSON.stringify({
+          const lic = {
             deviceId: devId,
             verified: true,
             activatedAt: new Date().toISOString()
-          }));
+          };
+          localStorage.setItem(LICENSE_KEY, JSON.stringify(lic));
+          localStorage.setItem(LEGACY_LICENSE_KEY, JSON.stringify(lic));
           closeModal("activateModal");
           render();
           alert("تم تفعيل النسخة الأصلية على هذا الجهاز بنجاح.");
