@@ -739,30 +739,27 @@
       const btn = document.getElementById('btnPushSync');
       if (btn) btn.disabled = true;
       try {
+        const nowStr = new Date().toLocaleString('ar-SA');
         const payload = {
           licenseKey: key,
           data: JSON.stringify({
-            settings: { ...state.settings, lastSyncAt: new Date().toLocaleString('ar-SA') },
+            settings: { ...state.settings, lastSyncAt: nowStr },
             students: state.students,
             logs: state.logs
           })
         };
-        const res = await fetch(VERIFY_ENDPOINT, {
+        await fetch(VERIFY_ENDPOINT, {
           method: 'POST',
+          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (data && data.ok) {
-          state.settings.lastSyncAt = new Date().toLocaleString('ar-SA');
-          saveState();
-          updateSyncStatusLabel();
-          showToast('تم رفع البيانات إلى السحابة بنجاح ☁️');
-        } else {
-          showToast('تعذّر الرفع إلى السحابة', 'error');
-        }
+        state.settings.lastSyncAt = nowStr;
+        saveState();
+        updateSyncStatusLabel();
+        showToast('تم إرسال البيانات إلى السحابة ☁️ (تحقق من ورقة SyncData)');
       } catch {
-        showToast('تعذّر الرفع (جرّب عبر رابط GitHub Pages)', 'error');
+        showToast('تعذّر إرسال البيانات إلى السحابة', 'error');
       } finally {
         if (btn) btn.disabled = false;
       }
