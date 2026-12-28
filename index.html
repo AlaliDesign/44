@@ -21,6 +21,7 @@
       --danger: #dc2626;
       --danger-dark: #991b1b;
       --amber: #f59e0b;
+      --sky: #0284c7;
       --radius-lg: 16px;
       --radius-md: 12px;
       --radius-sm: 10px;
@@ -80,6 +81,7 @@
 
     .btn-metal { background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%); color: #0f172a; border-color: #94a3b8; box-shadow: 0 3px 0 #64748b, inset 0 1px 0 rgba(255,255,255,0.9); }
     .btn-metal.active, .btn-emerald { background: linear-gradient(180deg, var(--emerald-2) 0%, var(--emerald-1) 100%); color: #ffffff; border-color: var(--emerald-dark); box-shadow: 0 3px 0 #0a423e, inset 0 1px 0 rgba(255,255,255,0.28); }
+    .btn-sky { background: linear-gradient(180deg, #0ea5e9 0%, var(--sky) 100%); color: #ffffff; border-color: #0369a1; box-shadow: 0 3px 0 #075985, inset 0 1px 0 rgba(255,255,255,0.25); }
     .btn-amber { background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%); color: #ffffff; border-color: #b45309; box-shadow: 0 3px 0 #92400e, inset 0 1px 0 rgba(255,255,255,0.28); }
     .btn-danger { background: linear-gradient(180deg, #ef4444 0%, var(--danger) 100%); color: #ffffff; border-color: var(--danger-dark); box-shadow: 0 3px 0 #7f1d1d, inset 0 1px 0 rgba(255,255,255,0.25); }
     .btn-dark { background: linear-gradient(180deg, #334155 0%, #0f172a 100%); color: #ffffff; border-color: #020617; box-shadow: 0 3px 0 #020617; }
@@ -101,10 +103,7 @@
       border-radius: var(--radius-md); padding: 14px; cursor: pointer;
       transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
     }
-    .kpi-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
-    }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12); }
     .kpi-card.warn { border-right-color: #f59e0b; }
     .kpi-card.danger { border-right-color: #dc2626; }
     .kpi-card.info { border-right-color: #0284c7; }
@@ -198,6 +197,8 @@
         <button type="button" class="btn btn-metal" data-tab="broadcast" onclick="switchTab('broadcast')">📢 الإبلاغ الجماعي</button>
         <button type="button" class="btn btn-metal" data-tab="logs" onclick="switchTab('logs')">📋 سجل التنبيهات</button>
         <button type="button" class="btn btn-metal" data-tab="settings" onclick="switchTab('settings')">⚙️ الإعدادات</button>
+        <button type="button" id="btnPushSync" class="btn btn-sky btn-sm" onclick="pushCloudSync()" title="رفع بيانات هذا الجهاز إلى السحابة">☁️ رفع للسحابة</button>
+        <button type="button" id="btnPullSync" class="btn btn-metal btn-sm" onclick="pullCloudSync()" title="سحب أحدث بيانات من السحابة">🔄 سحب من السحابة</button>
         <button type="button" id="btnActivateLicense" class="btn btn-amber" onclick="openLicenseModal()">🔑 تفعيل النسخة الأصلية</button>
         <button type="button" class="btn btn-metal btn-icon" title="ملء الشاشة" onclick="toggleFullscreen()">⛶</button>
       </nav>
@@ -208,7 +209,7 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">لوحة التحكم الرئيسية</h2>
-            <p class="section-desc">ملخص يومي للطلاب والتنبيهات والرسائل المرسلة (اضغط على أي بطاقة لعرض تفاصيلها)</p>
+            <p class="section-desc" id="syncStatusDesc">ملخص يومي للطلاب والتنبيهات والرسائل المرسلة (اضغط على أي بطاقة لعرض تفاصيلها)</p>
           </div>
           <div class="section-head-actions">
             <span class="badge b-teal" id="todayDateBadge"></span>
@@ -595,7 +596,6 @@
     const VERIFY_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxK8jOA6aGIgrOY-mhK_z1bCjH37lRgp_MHg1GYnnAB6EfIYrb5MJJa0_1zLaPgH_sKWg/exec';
     const LICENSE_KEY = 'alali_attendance_license_v1';
     const DEVICE_KEY = 'alali_attendance_device_v1';
-    const DEMO_MAX_STUDENTS = 6;
 
     const BROADCAST_TEMPLATES = {
       holiday: 'السلام عليكم ولي أمر الطالب {اسم_الطالب} ({الصف})، نفيدكم من {اسم_المدرسة} بأن يوم غدٍ إجازة رسمية، ونلتقي بكم بإذن الله في الموعد المحدد.',
@@ -610,6 +610,7 @@
       schoolName: 'مدرسة التميز الأهلية',
       schoolSubtitle: 'نظام تواصل أولياء الأمور الذكي',
       logoDataUrl: '',
+      lastSyncAt: '',
       templates: {
         'غياب': 'السلام عليكم ولي أمر الطالب {اسم_الطالب} ({الصف})، نفيدكم من {اسم_المدرسة} بغياب ابنكم اليوم. نرجو التواصل لإبداء العذر.',
         'تأخر صباحي': 'السلام عليكم ولي أمر الطالب {اسم_الطالب} ({الصف})، نحيطكم علماً بتأخر ابنكم عن الطابور الصباحي اليوم في {اسم_المدرسة}.',
@@ -643,11 +644,21 @@
       return id;
     }
 
+    function getSavedLicenseObj() {
+      try { return JSON.parse(localStorage.getItem(LICENSE_KEY) || 'null'); } catch { return null; }
+    }
+
+    function getSyncLicenseKey() {
+      const saved = getSavedLicenseObj();
+      if (saved && saved.licenseKey) return String(saved.licenseKey).trim().toUpperCase();
+      return String(document.getElementById('licKeyInput')?.value || '').trim().toUpperCase();
+    }
+
     function clearLicense() { localStorage.removeItem(LICENSE_KEY); }
 
     function isLicenseProActive() {
       try {
-        const saved = JSON.parse(localStorage.getItem(LICENSE_KEY) || 'null');
+        const saved = getSavedLicenseObj();
         if (!saved || saved.deviceId !== getDeviceId() || saved.verified !== true) return false;
         if (saved.expiresAt) {
           const exp = new Date(String(saved.expiresAt) + 'T23:59:59');
@@ -661,6 +672,8 @@
 
     function openLicenseModal() {
       document.getElementById('licDeviceCode').value = getDeviceId();
+      const saved = getSavedLicenseObj();
+      if (saved?.licenseKey) document.getElementById('licKeyInput').value = saved.licenseKey;
       document.getElementById('licStatusText').textContent = '';
       openModal('licenseModal');
     }
@@ -686,7 +699,10 @@
         const res = await fetch(url, { method: 'GET' });
         const data = await res.json();
         if (data && data.valid === true) {
-          localStorage.setItem(LICENSE_KEY, JSON.stringify({ deviceId: devId, verified: true, expiresAt: data.expiresAt || null, activatedAt: new Date().toISOString() }));
+          localStorage.setItem(LICENSE_KEY, JSON.stringify({
+            deviceId: devId, licenseKey: key, verified: true,
+            expiresAt: data.expiresAt || null, activatedAt: new Date().toISOString()
+          }));
           state.settings.demoMode = false;
           saveState();
           closeModal('licenseModal');
@@ -706,6 +722,89 @@
         statusEl.textContent = 'تعذر الاتصال بخادم التحقق.';
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    // ===== المزامنة السحابية (Google Sheets SyncData) =====
+    function updateSyncStatusLabel() {
+      const el = document.getElementById('syncStatusDesc');
+      if (!el) return;
+      const syncInfo = state.settings.lastSyncAt ? ` | آخر مزامنة: ${state.settings.lastSyncAt}` : '';
+      el.textContent = `ملخص يومي للطلاب والتنبيهات والرسائل المرسلة (اضغط على أي بطاقة لعرض تفاصيلها)${syncInfo}`;
+    }
+
+    async function pushCloudSync() {
+      const key = getSyncLicenseKey();
+      if (!key) { showToast('فعّل الاشتراك أو أدخل رمز التفعيل أولاً للمزامنة', 'warning'); openLicenseModal(); return; }
+      const btn = document.getElementById('btnPushSync');
+      if (btn) btn.disabled = true;
+      try {
+        const payload = {
+          licenseKey: key,
+          data: JSON.stringify({
+            settings: { ...state.settings, lastSyncAt: new Date().toLocaleString('ar-SA') },
+            students: state.students,
+            logs: state.logs
+          })
+        };
+        const res = await fetch(VERIFY_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          state.settings.lastSyncAt = new Date().toLocaleString('ar-SA');
+          saveState();
+          updateSyncStatusLabel();
+          showToast('تم رفع البيانات إلى السحابة بنجاح ☁️');
+        } else {
+          showToast('تعذّر الرفع إلى السحابة', 'error');
+        }
+      } catch {
+        showToast('تعذّر الرفع (جرّب عبر رابط GitHub Pages)', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function pullCloudSync(silent = false) {
+      const key = getSyncLicenseKey();
+      if (!key) { if (!silent) { showToast('فعّل الاشتراك أو أدخل رمز التفعيل أولاً', 'warning'); openLicenseModal(); } return; }
+      const btn = document.getElementById('btnPullSync');
+      if (btn) btn.disabled = true;
+      try {
+        const sep = VERIFY_ENDPOINT.includes('?') ? '&' : '?';
+        const url = `${VERIFY_ENDPOINT}${sep}action=pull&licenseKey=${encodeURIComponent(key)}`;
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        if (data && data.ok && data.data) {
+          const parsed = JSON.parse(data.data);
+          if (parsed && Array.isArray(parsed.students)) {
+            state.students = parsed.students;
+            state.logs = Array.isArray(parsed.logs) ? parsed.logs : state.logs;
+            state.settings = {
+              ...DEFAULT_SETTINGS,
+              ...(parsed.settings || {}),
+              demoMode: state.settings.demoMode,
+              templates: { ...DEFAULT_SETTINGS.templates, ...(parsed.settings?.templates || {}) },
+              lastSyncAt: new Date().toLocaleString('ar-SA')
+            };
+            saveState();
+            applyBrandingAndDemo();
+            renderDashboard();
+            renderStudents();
+            renderBroadcast();
+            renderLogs();
+            if (!silent) showToast('تم سحب أحدث البيانات من السحابة 🔄');
+          }
+        } else if (!silent) {
+          showToast('لا توجد بيانات سحابية محفوظة لهذا الاشتراك بعد', 'warning');
+        }
+      } catch {
+        if (!silent) showToast('تعذّر السحب من السحابة', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -795,6 +894,7 @@
         const el = document.getElementById(id);
         if (el) el.disabled = locked;
       });
+      updateSyncStatusLabel();
     }
 
     function switchTab(tabId) {
@@ -810,11 +910,7 @@
 
     function closeAppWindow() {
       window.close();
-      setTimeout(() => {
-        if (!window.closed) {
-          showToast('أغلق نافذة المتصفح من زر (X) أو بالضغط على Ctrl+W', 'warning');
-        }
-      }, 180);
+      setTimeout(() => { if (!window.closed) showToast('أغلق نافذة المتصفح من زر (X) أو بالضغط على Ctrl+W', 'warning'); }, 180);
     }
 
     function toggleFullscreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.().catch(() => {}); }
@@ -823,7 +919,6 @@
     function typeBadgeClass(type) { return ({ 'غياب':'b-absence','تأخر صباحي':'b-late','إشادة بتفوق':'b-praise','ملاحظة سلوكية':'b-behavior','استدعاء ولي أمر':'b-summons','تعميم جماعي':'b-broadcast' })[type] || 'b-teal'; }
     function formatTemplate(tpl, student) { return String(tpl || '').replace(/{اسم_الطالب}/g, student.name).replace(/{الصف}/g, `${student.grade} / ${student.className}`).replace(/{اسم_المدرسة}/g, state.settings.schoolName); }
 
-    // ===== نافذة تفاصيل المؤشرات (KPI) =====
     function openKpiDetailsModal(kind) {
       const titleEl = document.getElementById('kpiDetailsTitle');
       const subEl = document.getElementById('kpiDetailsSubtitle');
@@ -858,10 +953,7 @@
         goBtn.onclick = () => { closeModal('kpiDetailsModal'); switchTab('logs'); setLogFilter('all'); };
       } else {
         const counts = {};
-        state.students.forEach(s => {
-          const key = `${s.grade} / ${s.className}`;
-          counts[key] = (counts[key] || 0) + 1;
-        });
+        state.students.forEach(s => { const key = `${s.grade} / ${s.className}`; counts[key] = (counts[key] || 0) + 1; });
         const rows = Object.entries(counts);
         titleEl.textContent = '🏫 الفصول الدراسية';
         subEl.textContent = `عدد الفصول: ${rows.length}`;
@@ -871,17 +963,12 @@
         goBtn.textContent = 'فتح الإبلاغ الجماعي';
         goBtn.onclick = () => { closeModal('kpiDetailsModal'); switchTab('broadcast'); };
       }
-
       openModal('kpiDetailsModal');
     }
 
-    // ===== نافذة تسجيل تنبيه جديد =====
     function openQuickLogModal() {
       const sel = document.getElementById('qlStudentSelect');
-      if (!state.students.length) {
-        showToast('أضف طالباً أولاً لتتمكن من تسجيل تنبيه', 'warning');
-        return;
-      }
+      if (!state.students.length) { showToast('أضف طالباً أولاً لتتمكن من تسجيل تنبيه', 'warning'); return; }
       sel.innerHTML = state.students.map(s => `<option value="${s.id}">${s.name} — (${s.grade} / ${s.className})</option>`).join('');
       document.getElementById('qlTypeSelect').value = 'غياب';
       updateQuickLogPreview();
@@ -889,43 +976,26 @@
     }
 
     function updateQuickLogPreview() {
-      const studentId = document.getElementById('qlStudentSelect').value;
-      const type = document.getElementById('qlTypeSelect').value;
-      const s = state.students.find(x => x.id === studentId);
+      const s = state.students.find(x => x.id === document.getElementById('qlStudentSelect').value);
       if (!s) return;
-      const tpl = state.settings.templates[type] || DEFAULT_SETTINGS.templates['غياب'];
-      document.getElementById('qlMessageText').value = formatTemplate(tpl, s);
+      const type = document.getElementById('qlTypeSelect').value;
+      document.getElementById('qlMessageText').value = formatTemplate(state.settings.templates[type] || DEFAULT_SETTINGS.templates['غياب'], s);
     }
 
     function saveQuickLog(sendWhatsapp) {
-      const studentId = document.getElementById('qlStudentSelect').value;
+      const s = state.students.find(x => x.id === document.getElementById('qlStudentSelect').value);
       const type = document.getElementById('qlTypeSelect').value;
       const msg = document.getElementById('qlMessageText').value.trim();
-      const s = state.students.find(x => x.id === studentId);
       if (!s) return;
       if (!msg) { showToast('أدخل نص الرسالة أو الملاحظة أولاً', 'warning'); return; }
 
-      state.logs.unshift({
-        id: 'lg-' + Date.now(),
-        studentId: s.id,
-        studentName: s.name,
-        gradeClass: `${s.grade} / ${s.className}`,
-        type,
-        date: todayISO(),
-        time: nowTimeStr(),
-        message: msg
-      });
-      saveState();
-      closeModal('quickLogModal');
-      renderDashboard();
-      renderLogs();
+      state.logs.unshift({ id: 'lg-' + Date.now(), studentId: s.id, studentName: s.name, gradeClass: `${s.grade} / ${s.className}`, type, date: todayISO(), time: nowTimeStr(), message: msg });
+      saveState(); closeModal('quickLogModal'); renderDashboard(); renderLogs();
 
       if (sendWhatsapp) {
         showToast('تم حفظ التنبيه وفتح واتساب');
         window.open(`https://wa.me/${normalizePhone(s.parentPhone)}?text=${encodeURIComponent(msg)}`, '_blank');
-      } else {
-        showToast('تم حفظ التنبيه في السجل بنجاح');
-      }
+      } else showToast('تم حفظ التنبيه في السجل بنجاح');
     }
 
     function renderDashboard() {
@@ -936,8 +1006,7 @@
       document.getElementById('kpiClassCount').textContent = new Set(state.students.map(s => `${s.grade}-${s.className}`)).size;
 
       const latest = state.logs.slice(0, 6);
-      const tbody = document.getElementById('dashboardLogsBody');
-      tbody.innerHTML = latest.length
+      document.getElementById('dashboardLogsBody').innerHTML = latest.length
         ? latest.map(l => `<tr><td><strong>${l.studentName}</strong></td><td>${l.gradeClass}</td><td><span class="badge ${typeBadgeClass(l.type)}">${l.type}</span></td><td style="font-size:12px; color:#475569;">${l.date} - ${l.time}</td><td style="font-size:12px; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${l.message}</td></tr>`).join('')
         : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:18px;">لا توجد تنبيهات مسجلة بعد</td></tr>`;
     }
@@ -946,8 +1015,7 @@
       const q = (document.getElementById('studentSearch').value || '').trim().toLowerCase();
       const lockIcon = isDemoLocked() ? '🔒 ' : '';
       const filtered = state.students.filter(s => !q || [s.name, s.parentName, s.parentPhone, s.grade, s.className].some(v => String(v || '').toLowerCase().includes(q)));
-      const tbody = document.getElementById('studentsTableBody');
-      tbody.innerHTML = filtered.length
+      document.getElementById('studentsTableBody').innerHTML = filtered.length
         ? filtered.map(s => `<tr><td><strong>${s.name}</strong></td><td>${s.grade} / ${s.className}</td><td>${s.parentName}</td><td dir="ltr" style="text-align:right;">${s.parentPhone}</td><td><div style="display:flex; flex-wrap:wrap; gap:6px;"><button type="button" class="btn btn-whatsapp btn-sm" onclick="openNotifyModal('${s.id}')">💬 إبلاغ واتساب</button><button type="button" class="btn btn-metal btn-sm" onclick="openHistoryModal('${s.id}')">📋 سجل الطالب</button><button type="button" class="btn btn-amber btn-sm" onclick="openEditStudentModal('${s.id}')">${lockIcon}تعديل</button><button type="button" class="btn btn-danger btn-sm" onclick="requestDeleteStudent('${s.id}')">${lockIcon}حذف</button></div></td></tr>`).join('')
         : `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:18px;">لا يوجد طلاب مطابقون للبحث</td></tr>`;
     }
@@ -1118,6 +1186,7 @@
       renderStudents();
       renderBroadcast();
       renderLogs();
+      if (isLicenseProActive()) pullCloudSync(true);
     });
   </script>
 </body>
