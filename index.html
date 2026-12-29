@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>تواصل أولياء الأمور الذكي | العلالي للبرمجة</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1129,7 +1130,7 @@
       const rows = [['اسم الطالب', 'الصف', 'ولي الأمر', 'رقم الجوال', 'نص الرسالة']];
       recipients.forEach(s => rows.push([s.name, `${s.grade} / ${s.className}`, s.parentName, normalizePhone(s.parentPhone), formatTemplate(tpl, s).replace(/\n/g, ' ')]));
       const blob = new Blob(['\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `broadcast-list-${todayISO()}.csv`; a.click(); URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `broadcast-list-${todayISO()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('تم تصدير قائمة الإرسال CSV بنجاح');
     }
 
@@ -1158,23 +1159,67 @@
       saveState(); applyBrandingAndDemo(); showToast('تم حفظ جميع الإعدادات بنجاح');
     }
 
-    function exportBackupJSON() {
+    async function exportBackupJSON() {
       if (isDemoLocked()) { openDemoLockModal('تصدير النسخة الاحتياطية JSON'); return; }
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `parent-notify-backup-${todayISO()}.json`; a.click(); URL.revokeObjectURL(url);
-      showToast('تم تصدير النسخة الاحتياطية');
+      const fileName = `parent-notify-backup-${todayISO()}.json`;
+      const content = JSON.stringify(state, null, 2);
+
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: 'JSON Backup', accept: { 'application/json': ['.json'] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(content);
+          await writable.close();
+          showToast('تم حفظ النسخة الاحتياطية في المجلد المختار');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') { showToast('تم إلغاء الحفظ', 'warning'); return; }
+        }
+      }
+
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('تم تصدير النسخة الاحتياطية إلى التنزيلات');
     }
 
     function importBackupJSON(e) {
       if (isDemoLocked()) { e.target.value = ''; openDemoLockModal('استعادة النسخة الاحتياطية JSON'); return; }
-      const file = e.target.files?.[0]; if (!file) return;
-      const reader = new FileReader(); reader.onload = () => {
+      const input = e.target;
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (parsed && Array.isArray(parsed.students)) { state = parsed; saveState(); applyBrandingAndDemo(); renderDashboard(); renderStudents(); renderBroadcast(); renderLogs(); showToast('تم استعادة النسخة الاحتياطية بنجاح'); }
-          else showToast('الملف غير صالح', 'error');
-        } catch { showToast('تعذّر قراءة الملف', 'error'); }
-      }; reader.readAsText(file);
+          if (parsed && Array.isArray(parsed.students)) {
+            state = parsed;
+            saveState();
+            applyBrandingAndDemo();
+            renderDashboard();
+            renderStudents();
+            renderBroadcast();
+            renderLogs();
+            showToast(`تمت استعادة النسخة (${file.name}) بنجاح`);
+          } else {
+            showToast('الملف غير صالح — لا يحتوي على بيانات الطلاب', 'error');
+          }
+        } catch {
+          showToast('تعذّر قراءة ملف JSON', 'error');
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
