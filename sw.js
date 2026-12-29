@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alali-parent-notify-v3';
+const CACHE_NAME = 'alali-parent-notify-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -28,7 +28,6 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
 
   const url = new URL(e.request.url);
-  // لا تكيش طلبات Google Apps Script أو التحقق والمزامنة
   if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
     return;
   }
