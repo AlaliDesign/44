@@ -120,6 +120,23 @@
     .form-section-box { background: #f8fafc; border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 14px; margin-bottom: 14px; }
     .form-section-title { font-size: 14px; font-weight: 800; color: var(--emerald-dark); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 
+    .guide-card {
+      background: #f8fafc; border: 1px solid var(--border-soft); border-right: 4px solid var(--emerald-1);
+      border-radius: var(--radius-md); padding: 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .guide-card h4 { font-size: 14px; font-weight: 800; color: var(--text-main); }
+    .guide-card p { font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
+
+    .archive-box {
+      background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
+      border: 2px solid #0d9488; border-radius: var(--radius-md); padding: 16px; margin-bottom: 16px;
+    }
+    .archive-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 12px; }
+    .archive-pill {
+      background: #ffffff; border: 1px solid #99f6e4; border-radius: 999px;
+      padding: 5px 12px; font-size: 12px; font-weight: 800; color: #115e59;
+    }
+
     .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .field label { font-size: 12px; font-weight: 700; color: #334155; }
     .field input, .field select, .field textarea {
@@ -200,6 +217,7 @@
         <button type="button" class="btn btn-metal" data-tab="broadcast" onclick="switchTab('broadcast')">📢 الإبلاغ الجماعي</button>
         <button type="button" class="btn btn-metal" data-tab="logs" onclick="switchTab('logs')">📋 سجل التنبيهات</button>
         <button type="button" class="btn btn-metal" data-tab="settings" onclick="switchTab('settings')">⚙️ الإعدادات</button>
+        <button type="button" class="btn btn-metal" data-tab="guide" onclick="switchTab('guide')">📖 التعليمات</button>
         <button type="button" id="btnPushSync" class="btn btn-sky btn-sm" onclick="pushCloudSync()" title="رفع بيانات هذا الجهاز إلى السحابة">☁️ رفع للسحابة</button>
         <button type="button" id="btnPullSync" class="btn btn-metal btn-sm" onclick="pullCloudSync()" title="سحب أحدث بيانات من السحابة">🔄 سحب من السحابة</button>
         <button type="button" id="btnActivateLicense" class="btn btn-amber" onclick="openLicenseModal()">🔑 تفعيل النسخة الأصلية</button>
@@ -245,6 +263,7 @@
           <button type="button" class="btn btn-metal" onclick="switchTab('students')">💬 إبلاغ ولي أمر طالب</button>
           <button type="button" class="btn btn-metal" onclick="switchTab('broadcast')">📢 إرسال تعميم جماعي</button>
           <button type="button" class="btn btn-metal" onclick="switchTab('logs')">📋 استعراض السجل</button>
+          <button type="button" class="btn btn-metal" onclick="switchTab('guide')">📖 دليل الاستخدام</button>
         </div>
 
         <h3 style="font-size:14px; font-weight:800; margin-bottom:8px;">آخر التنبيهات المرسلة</h3>
@@ -433,6 +452,70 @@
             </label>
           </div>
           <button type="button" id="btnSaveSettings" class="btn btn-emerald" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+        </div>
+      </section>
+
+      <section id="tab-guide" class="card tab-pane">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">📖 تعليمات البرنامج ودليل الأزرار</h2>
+            <p class="section-desc">شرح مبسّط لكل زر في النظام وكيفية الحفاظ على سرعة الجهاز عند كثرة البيانات (500–600 طالب)</p>
+          </div>
+          <div class="section-head-actions">
+            <button type="button" class="btn btn-metal btn-sm" onclick="switchTab('dashboard')">🏠 رجوع للرئيسية</button>
+          </div>
+        </div>
+
+        <div class="archive-box">
+          <h3 style="font-size:15px; font-weight:800; color:#115e59;">⚡ معالجة الثقل عند كثرة السجلات (أرشفة وتفريغ آمن)</h3>
+          <p style="font-size:13px; color:#0f766e; line-height:1.7; margin-top:4px;">
+            البرنامج يستوعب 500 إلى 600 طالب بسلاسة، لكن كثرة التنبيهات اليومية قد تسبب ثِقلاً مع الوقت. عند الضغط على الزر أدناه سيقوم البرنامج <strong>أولاً بتنزيل ملف أرشيف JSON</strong> يحفظ كل السجلات للرجوع إليها مستقبلاً، ثم يمسح السجلات القديمة من الجهاز فقط ويبقي على الطلاب والإعدادات.
+          </p>
+          <div class="archive-stats">
+            <span class="archive-pill" id="guideStudentsCount">الطلاب: 0</span>
+            <span class="archive-pill" id="guideLogsCount">السجلات الحالية: 0</span>
+            <span class="archive-pill" id="guideStorageSize">حجم التخزين: 0 KB</span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" id="btnArchiveAndClearLogs" class="btn btn-amber" onclick="archiveAndClearLogs()">📦 تصدير أرشيف السجلات ثم تفريغها من الجهاز</button>
+            <button type="button" class="btn btn-metal" onclick="exportBackupJSON()">⬇️ نسخة احتياطية كاملة (JSON)</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="guide-card">
+            <h4>🏠 الرئيسية وبطاقات المؤشرات</h4>
+            <p>تعرض ملخص اليوم (الطلاب، الغياب، رسائل اليوم، الفصول). الضغط على أي بطاقة يفتح تفاصيلها، والأزرار السريعة تنقلك مباشرة لإضافة طالب أو تسجيل تنبيه.</p>
+          </div>
+          <div class="guide-card">
+            <h4>👨‍🎓 الطلاب والإبلاغ الفردي</h4>
+            <p>لإدارة بيانات الطلاب والبحث السريع. زر <strong>إبلاغ واتساب</strong> يفتح رسالة جاهزة لولي الأمر ويسجّلها تلقائياً، و<strong>سجل الطالب</strong> يعرض تاريخ تنبيهاته.</p>
+          </div>
+          <div class="guide-card">
+            <h4>📢 الإبلاغ الجماعي و CSV</h4>
+            <p>يسمح باختيار المدرسة كاملة أو صف أو فصل مع معاينة حية، وتصدير ملف <strong>CSV</strong> للمنصات، أو الإرسال اليدوي السريع من القائمة.</p>
+          </div>
+          <div class="guide-card">
+            <h4>📋 سجل التنبيهات والبحث</h4>
+            <p>يجمع كل الرسائل الفردية والتعاميم مع أزرار تصفية حسب النوع (غياب، تأخر، إشادة...) وخانة بحث فورية.</p>
+          </div>
+          <div class="guide-card">
+            <h4>☁️ رفع للسحابة / 🔄 سحب من السحابة</h4>
+            <p>للمزامنة بين جهازين بنفس رمز التفعيل: ارفع التعديلات من الجهاز الأول بـ <strong>رفع للسحابة</strong> ثم اسحبها في الجهاز الثاني بـ <strong>سحب من السحابة</strong>.</p>
+          </div>
+          <div class="guide-card">
+            <h4>🔑 تفعيل النسخة الأصلية و ⚙️ الإعدادات</h4>
+            <p>انسخ <strong>رمز طلب الجهاز</strong> وأرسله للمطور لتفعيل الاشتراك. ومن الإعدادات يمكنك تعديل اسم المدرسة والشعار وقوالب الرسائل واستعادة النسخ الاحتياطية.</p>
+          </div>
+        </div>
+
+        <div class="form-section-box">
+          <div class="form-section-title">📱 تثبيت البرنامج كـ تطبيق (أندرويد / آيفون / ويندوز)</div>
+          <p style="font-size:12.5px; color:#475569; line-height:1.8;">
+            • <strong>ويندوز وأندرويد (Chrome):</strong> اضغط زر <strong>تثبيت</strong> في شريط العنوان أو من القائمة (⋮) ← تثبيت التطبيق.<br />
+            • <strong>آيفون (Safari):</strong> اضغط زر <strong>مشاركة</strong> ثم <strong>إضافة إلى الشاشة الرئيسية</strong>.<br />
+            • <strong>استعادة أرشيف قديم:</strong> من الإعدادات ← <strong>استعادة نسخة احتياطية</strong> (للملفات الكاملة)، أو احتفظ بملفات الأرشيف في مجلد خاص للرجوع إليها عند الحاجة.
+          </p>
         </div>
       </section>
     </main>
@@ -796,6 +879,7 @@
             renderStudents();
             renderBroadcast();
             renderLogs();
+            renderGuideStats();
             if (!silent) showToast('تم سحب أحدث البيانات من السحابة 🔄');
           }
         } else if (!silent) {
@@ -837,12 +921,16 @@
       } catch { state.students = [...SAMPLE_STUDENTS]; }
     }
 
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { showToast('تعذّر الحفظ المحلي', 'error'); } }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch { showToast('تعذّر الحفظ المحلي — يُنصح بأرشفة السجلات القديمة من قسم التعليمات', 'error'); }
+    }
+
     function showToast(msg, type = 'success') {
       const box = document.getElementById('toastContainer');
       const el = document.createElement('div');
       el.className = 'toast' + (type === 'warning' ? ' warning' : type === 'error' ? ' error' : '');
-      el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3000);
+      el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3200);
     }
 
     function openDemoLockModal(featureName) {
@@ -890,11 +978,48 @@
       document.getElementById('tplLate').value = s.templates['تأخر صباحي'] || '';
       document.getElementById('tplPraise').value = s.templates['إشادة بتفوق'] || '';
 
-      ['btnExportCsv', 'btnExportJson', 'btnImportJson', 'btnSaveSettings'].forEach(id => {
+      ['btnExportCsv', 'btnExportJson', 'btnImportJson', 'btnSaveSettings', 'btnArchiveAndClearLogs'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = locked;
       });
       updateSyncStatusLabel();
+      renderGuideStats();
+    }
+
+    function renderGuideStats() {
+      const stEl = document.getElementById('guideStudentsCount');
+      const lgEl = document.getElementById('guideLogsCount');
+      const szEl = document.getElementById('guideStorageSize');
+      if (!stEl || !lgEl || !szEl) return;
+      const bytes = new Blob([JSON.stringify(state)]).size;
+      const kb = (bytes / 1024).toFixed(1);
+      stEl.textContent = `الطلاب: ${state.students.length}`;
+      lgEl.textContent = `السجلات الحالية: ${state.logs.length}`;
+      szEl.textContent = `حجم التخزين: ${kb} KB`;
+    }
+
+    async function archiveAndClearLogs() {
+      if (isDemoLocked()) { openDemoLockModal('أرشفة وتفريغ السجلات'); return; }
+      if (!state.logs.length) { showToast('لا توجد سجلات حالياً لأرشفتها', 'warning'); return; }
+
+      const archiveObj = {
+        archivedAt: new Date().toISOString(),
+        schoolName: state.settings.schoolName,
+        totalLogs: state.logs.length,
+        logs: state.logs
+      };
+      const fileName = `parent-notify-logs-archive-${todayISO()}.json`;
+      const content = JSON.stringify(archiveObj, null, 2);
+      const saved = await saveJsonFile(fileName, content);
+      if (!saved) { showToast('تم إلغاء الأرشفة — لم يتم مسح أي سجل', 'warning'); return; }
+
+      const count = state.logs.length;
+      state.logs = [];
+      saveState();
+      renderDashboard();
+      renderLogs();
+      renderGuideStats();
+      showToast(`تمت أرشفة ${count} سجل وتفريغها من الجهاز بنجاح`);
     }
 
     function switchTab(tabId) {
@@ -906,6 +1031,7 @@
       if (tabId === 'students') renderStudents();
       if (tabId === 'broadcast') renderBroadcast();
       if (tabId === 'logs') renderLogs();
+      if (tabId === 'guide') renderGuideStats();
     }
 
     function closeAppWindow() {
@@ -990,7 +1116,7 @@
       if (!msg) { showToast('أدخل نص الرسالة أو الملاحظة أولاً', 'warning'); return; }
 
       state.logs.unshift({ id: 'lg-' + Date.now(), studentId: s.id, studentName: s.name, gradeClass: `${s.grade} / ${s.className}`, type, date: todayISO(), time: nowTimeStr(), message: msg });
-      saveState(); closeModal('quickLogModal'); renderDashboard(); renderLogs();
+      saveState(); closeModal('quickLogModal'); renderDashboard(); renderLogs(); renderGuideStats();
 
       if (sendWhatsapp) {
         showToast('تم حفظ التنبيه وفتح واتساب');
@@ -1045,7 +1171,7 @@
       const data = { id: editId || ('st-' + Date.now()), name: document.getElementById('stName').value.trim(), grade: document.getElementById('stGrade').value.trim(), className: document.getElementById('stClass').value.trim(), parentName: document.getElementById('stParentName').value.trim(), parentPhone: document.getElementById('stParentPhone').value.trim() };
       if (editId) { const idx = state.students.findIndex(x => x.id === editId); if (idx !== -1) state.students[idx] = data; showToast('تم تحديث بيانات الطالب بنجاح'); }
       else { state.students.unshift(data); showToast('تمت إضافة الطالب بنجاح'); }
-      saveState(); closeModal('studentModal'); renderStudents(); renderDashboard();
+      saveState(); closeModal('studentModal'); renderStudents(); renderDashboard(); renderGuideStats();
     }
 
     function requestDeleteStudent(id) {
@@ -1057,7 +1183,7 @@
     function confirmDeleteStudent() {
       if (!pendingDeleteStudentId) return;
       state.students = state.students.filter(s => s.id !== pendingDeleteStudentId);
-      pendingDeleteStudentId = null; saveState(); closeModal('deleteModal'); renderStudents(); renderDashboard();
+      pendingDeleteStudentId = null; saveState(); closeModal('deleteModal'); renderStudents(); renderDashboard(); renderGuideStats();
       showToast('تم حذف الطالب من النظام', 'warning');
     }
 
@@ -1079,7 +1205,7 @@
       const type = document.getElementById('notifyType').value;
       const msg = document.getElementById('notifyPreviewText').value.trim();
       state.logs.unshift({ id: 'lg-' + Date.now(), studentId: s.id, studentName: s.name, gradeClass: `${s.grade} / ${s.className}`, type, date: todayISO(), time: nowTimeStr(), message: msg });
-      saveState(); closeModal('notifyModal'); renderDashboard(); renderLogs(); showToast('تم تسجيل التنبيه وفتح واتساب');
+      saveState(); closeModal('notifyModal'); renderDashboard(); renderLogs(); renderGuideStats(); showToast('تم تسجيل التنبيه وفتح واتساب');
       window.open(`https://wa.me/${normalizePhone(s.parentPhone)}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
@@ -1121,7 +1247,7 @@
     function logBroadcastSingle(studentId) {
       const s = state.students.find(x => x.id === studentId); if (!s) return;
       state.logs.unshift({ id: 'lg-' + Date.now(), studentId: s.id, studentName: s.name, gradeClass: `${s.grade} / ${s.className}`, type: 'تعميم جماعي', date: todayISO(), time: nowTimeStr(), message: formatTemplate(document.getElementById('bMessageText').value, s) });
-      saveState(); renderDashboard(); renderLogs();
+      saveState(); renderDashboard(); renderLogs(); renderGuideStats();
     }
 
     function exportBroadcastCSV() {
@@ -1159,27 +1285,21 @@
       saveState(); applyBrandingAndDemo(); showToast('تم حفظ جميع الإعدادات بنجاح');
     }
 
-    async function exportBackupJSON() {
-      if (isDemoLocked()) { openDemoLockModal('تصدير النسخة الاحتياطية JSON'); return; }
-      const fileName = `parent-notify-backup-${todayISO()}.json`;
-      const content = JSON.stringify(state, null, 2);
-
+    async function saveJsonFile(fileName, content) {
       if (window.showSaveFilePicker) {
         try {
           const handle = await window.showSaveFilePicker({
             suggestedName: fileName,
-            types: [{ description: 'JSON Backup', accept: { 'application/json': ['.json'] } }]
+            types: [{ description: 'JSON File', accept: { 'application/json': ['.json'] } }]
           });
           const writable = await handle.createWritable();
           await writable.write(content);
           await writable.close();
-          showToast('تم حفظ النسخة الاحتياطية في المجلد المختار');
-          return;
+          return true;
         } catch (err) {
-          if (err && err.name === 'AbortError') { showToast('تم إلغاء الحفظ', 'warning'); return; }
+          if (err && err.name === 'AbortError') return false;
         }
       }
-
       const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1189,7 +1309,16 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('تم تصدير النسخة الاحتياطية إلى التنزيلات');
+      return true;
+    }
+
+    async function exportBackupJSON() {
+      if (isDemoLocked()) { openDemoLockModal('تصدير النسخة الاحتياطية JSON'); return; }
+      const fileName = `parent-notify-backup-${todayISO()}.json`;
+      const content = JSON.stringify(state, null, 2);
+      const ok = await saveJsonFile(fileName, content);
+      if (ok) showToast('تم تصدير النسخة الاحتياطية بنجاح');
+      else showToast('تم إلغاء الحفظ', 'warning');
     }
 
     function importBackupJSON(e) {
@@ -1209,6 +1338,7 @@
             renderStudents();
             renderBroadcast();
             renderLogs();
+            renderGuideStats();
             showToast(`تمت استعادة النسخة (${file.name}) بنجاح`);
           } else {
             showToast('الملف غير صالح — لا يحتوي على بيانات الطلاب', 'error');
@@ -1230,6 +1360,7 @@
       renderStudents();
       renderBroadcast();
       renderLogs();
+      renderGuideStats();
       if (isLicenseProActive()) pullCloudSync(true);
     });
 
